@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#080b12">
+  <meta name="application-name" content="Money Pace">
+  <meta name="description" content="Money Paceは、次の給料日まであといくら使えるかを確認できる、端末内保存型の家計管理ツールです。">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'none'; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Money Pace">
+  <meta property="og:description" content="次の給料日まで、ちょうどいいペースで。端末内で使える家計管理ツール。">
+  <meta property="og:image" content="assets/money-pace-header.png">
+  <meta property="og:image:alt" content="Money Pace">
+  <title>Money Pace</title>
+  <link rel="icon" href="assets/money-pace-header.png" type="image/png">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="app">
+    <div class="header-banner">
+      <img src="assets/money-pace-header.png" alt="Money Pace">
+    </div>
+
+    <header class="app-header">
+      <div><h1>Money Pace</h1><p>次の給料日まで、ちょうどいいペースで。</p></div>
+      <div class="header-actions"><span class="local-badge"><i></i>端末内保存</span><button id="open-settings" type="button" aria-label="設定を開く">⚙ 設定</button></div>
+    </header>
+
+    <div class="workspace">
+      <aside class="dashboard">
+        <section class="period-bar" aria-label="給料期間">
+          <div><small>今回の給料期間</small><strong id="period-label"></strong></div>
+          <div><small>次の給料日</small><strong id="next-payday-label"></strong><span id="payday-adjustment" class="payday-adjustment" hidden></span></div>
+        </section>
+
+        <section class="hero-card" aria-label="使える金額">
+          <p>次の給料日まであと使える金額</p>
+          <strong id="remaining-amount">¥0</strong>
+          <div class="hero-sub"><span id="remaining-message">収入を設定すると計算できます</span><span id="days-left"></span></div>
+          <div id="pace-message" class="pace-message">設定後に支出ペースを表示します</div>
+          <div class="usage-meter">
+            <div><span>予算使用率</span><strong id="usage-percent">0%</strong></div>
+            <div class="meter-track"><i id="usage-fill"></i></div>
+            <small id="usage-status">収入を設定すると表示できます</small>
+          </div>
+        </section>
+
+        <section class="summary-grid" aria-label="今回の給料期間のサマリー">
+          <article class="summary-card accent"><span>1日あたり使える目安</span><strong id="daily-guide">¥0</strong><small>給料日前日まで均等に使う場合</small></article>
+        </section>
+        <span id="spent-total" hidden></span><span id="fixed-total" hidden></span><span id="fixed-count" hidden></span><span id="income-total" hidden></span>
+
+        <section class="glance-panel" aria-label="支出ペース概要">
+          <div class="glance-heading"><div><p>ペース状況</p><h2>ペースゲージ</h2></div><strong id="pace-status">収入設定後に表示</strong></div>
+          <div class="pace-track"><i id="pace-gauge-fill"></i><b id="pace-target" title="今日時点の目安"></b></div>
+          <p id="pace-detail">収入を設定するとペースを表示します。</p>
+          <div class="mini-chart-heading"><span>カテゴリ概要</span><small>上位3件</small></div>
+          <div id="mini-category-chart" class="mini-category-chart"></div>
+        </section>
+      </aside>
+
+      <section class="operations">
+        <nav class="operation-tabs" aria-label="操作メニュー" role="tablist">
+          <button class="active" type="button" role="tab" aria-selected="true" aria-controls="tab-expense" data-tab="expense">入力</button>
+          <button type="button" role="tab" aria-selected="false" aria-controls="tab-history" data-tab="history">履歴</button>
+          <button type="button" role="tab" aria-selected="false" aria-controls="tab-analysis" data-tab="analysis">分析</button>
+        </nav>
+
+        <section id="tab-expense" class="panel expense-panel operation-panel active" role="tabpanel">
+          <div class="panel-heading"><div><p>支出入力</p><h2 id="expense-form-title">支出を追加</h2></div><span>毎日サッと記録</span></div>
+          <div class="favorites-block">
+            <div class="favorites-heading"><span>よく使う支出</span><small>タップで即追加</small></div>
+            <div id="favorite-list" class="favorite-list"></div>
+          </div>
+          <form id="expense-form">
+            <div class="expense-primary">
+              <label><span>金額</span><div class="money-input large"><span>¥</span><input id="expense-amount" type="number" min="1" step="1" placeholder="0" autocomplete="off" required></div></label>
+              <label><span>カテゴリ</span><select id="expense-category"></select></label>
+            </div>
+            <label class="memo-field"><span>メモ <small>任意</small></span><input id="expense-memo" type="text" maxlength="80" placeholder="例：ランチ"></label>
+            <button id="toggle-date" class="text-button" type="button">日付を変更</button>
+            <label id="date-field" class="date-field" hidden><span>日付</span><input id="expense-date" type="date" required></label>
+            <label id="save-favorite-label" class="save-favorite"><input id="save-favorite" type="checkbox"> よく使う支出に保存</label>
+            <p id="expense-error" class="form-error" role="alert"></p>
+            <div class="form-actions"><button id="cancel-expense-edit" class="button-muted" type="button" hidden>キャンセル</button><button id="expense-submit" class="button-primary" type="submit">＋ 支出を追加</button></div>
+          </form>
+        </section>
+
+        <section id="tab-history" class="panel operation-panel" role="tabpanel" hidden>
+          <div class="panel-heading"><div><p>最近の記録</p><h2>最近の履歴</h2></div><strong id="expense-count">0件</strong></div>
+          <div class="history-filters">
+            <label class="history-search"><span>キーワード検索</span><input id="history-query" type="search" placeholder="メモ・カテゴリ・金額を検索" autocomplete="off"></label>
+            <label><span>カテゴリ</span><select id="history-category"></select></label>
+            <label><span>期間</span><select id="history-period"><option value="period">今回の給料期間</option><option value="all">すべて</option><option value="today">今日</option><option value="week">今週</option><option value="custom">日付指定</option></select></label>
+            <label><span>並び替え</span><select id="history-sort"><option value="newest">新しい順</option><option value="oldest">古い順</option><option value="highest">金額が高い順</option><option value="lowest">金額が安い順</option></select></label>
+          </div>
+          <div id="history-custom-dates" class="history-custom-dates" hidden>
+            <label><span>開始日</span><input id="history-start" type="date"></label><span>〜</span><label><span>終了日</span><input id="history-end" type="date"></label>
+          </div>
+          <div class="history-summary"><span>表示件数：<strong id="history-count">0件</strong></span><span>合計支出：<strong id="history-total">¥0</strong></span></div>
+          <div id="expense-list" class="item-list"></div>
+        </section>
+
+        <section id="tab-analysis" class="panel operation-panel" role="tabpanel" hidden>
+          <div class="panel-heading"><div><p>今回の給料期間</p><h2>今回の支出分析</h2></div><strong id="analysis-total">¥0</strong></div>
+          <div class="analysis-stats">
+            <article><span>支出件数</span><strong id="analysis-count">0件</strong></article>
+            <article><span>平均支出額</span><strong id="analysis-average">¥0</strong></article>
+            <article><span>最大カテゴリ</span><strong id="analysis-top-category">—</strong></article>
+            <article><span>最も使った日</span><strong id="analysis-busiest-day">—</strong><small id="analysis-busiest-detail"></small></article>
+          </div>
+          <div id="period-comparison" class="period-comparison"></div>
+          <h3 class="analysis-section-title">カテゴリ別の詳細</h3>
+          <div id="category-chart" class="category-chart"></div>
+          <div class="ranking-heading">カテゴリランキング</div>
+          <ol id="category-ranking" class="category-ranking"></ol>
+        </section>
+      </section>
+    </div>
+
+    <footer>Money Pace · データはこの端末に保存されています</footer>
+  </main>
+
+  <section id="settings-view" class="settings-view" hidden role="dialog" aria-modal="true" aria-labelledby="settings-title">
+    <div class="settings-shell">
+      <header><div><p>設定</p><h2 id="settings-title">Money Paceの設定</h2></div><button id="close-settings" type="button">閉じる</button></header>
+      <div id="backup-reminder" class="backup-reminder" hidden>一度データを保存しておくと安心です</div>
+      <div class="settings-grid">
+        <section class="settings-card">
+          <div class="panel-heading"><div><p>給料日設定</p><h2>給料日</h2></div></div>
+          <label><span>毎月の給料日</span><select id="payday-setting"></select></label>
+          <label class="setting-check"><input id="adjust-payday" type="checkbox"> 土日祝の場合は前倒しする</label>
+        </section>
+
+        <section class="settings-card">
+          <div class="panel-heading"><div><p>収入設定</p><h2>収入を管理</h2></div><strong id="income-heading-total">¥0</strong></div>
+          <form id="income-form" class="income-form"><div id="income-rows" class="income-rows"></div><div class="income-actions"><button id="add-income-row" class="button-muted" type="button">＋ 収入を追加</button><button type="submit">収入を保存</button></div></form>
+          <p id="income-error" class="form-error" role="alert"></p>
+        </section>
+
+        <section class="settings-card">
+          <div class="panel-heading"><div><p>固定費設定</p><h2 id="fixed-form-title">固定費を管理</h2></div><strong id="fixed-heading-total">¥0</strong></div>
+          <form id="fixed-form" class="fixed-form">
+            <label><span>名称</span><input id="fixed-name" type="text" maxlength="60" placeholder="例：家賃" required></label>
+            <label><span>金額</span><div class="money-input"><span>¥</span><input id="fixed-amount" type="number" min="1" step="1" placeholder="例：70000" autocomplete="off" required></div></label>
+            <div class="form-actions"><button id="cancel-fixed-edit" class="button-muted" type="button" hidden>キャンセル</button><button id="fixed-submit" class="button-secondary" type="submit">＋ 固定費を追加</button></div>
+            <p id="fixed-error" class="form-error" role="alert"></p>
+          </form>
+          <div id="fixed-list" class="item-list fixed-list"></div>
+        </section>
+
+        <section class="settings-card data-card">
+          <div class="panel-heading"><div><p>保存と復元</p><h2>データ管理</h2></div></div>
+          <p class="storage-copy">データはこの端末のブラウザ内に保存されます。PCとスマホは自動同期されません。万が一に備えてファイルへ保存できます。</p>
+          <div class="backup-actions">
+            <div class="backup-option"><div><button id="export-json" type="button">↓ データを保存</button><button id="backup-help-button" class="help-button" type="button" aria-label="データ保存について">？</button></div><p>このツールのデータをファイルとして保存します。<br>機種変更や万が一に備えて保存しておくと安心です。</p></div>
+            <div class="backup-option"><button id="import-json" type="button">↑ データを読み込む</button><p>以前保存したデータを読み込みます。</p></div>
+            <input id="json-file" type="file" accept="application/json,.json" hidden>
+            <button id="reset-all" class="reset-button" type="button">すべてのデータをリセット</button>
+          </div>
+        </section>
+      </div>
+      <section class="beta-information" aria-labelledby="beta-information-title">
+        <strong id="beta-information-title">Money Pace β</strong>
+        <span>Version 0.9.0</span>
+        <p>現在も改善を続けています。</p>
+        <p>Money Paceは<br>「次の給料日まで、<br>あといくら使えるか」<br>を分かりやすく管理するための家計管理ツールです。</p>
+        <p>データはお使いの端末内だけに保存されます。<br>PC・スマホ間では自動同期されません。</p>
+      </section>
+    </div>
+  </section>
+
+  <section id="expense-detail" class="detail-view" hidden role="dialog" aria-modal="true" aria-labelledby="detail-title">
+    <div class="detail-card">
+      <header><div><p>支出詳細</p><h2 id="detail-title">支出</h2></div><button id="close-detail" type="button">閉じる</button></header>
+      <dl><div><dt>日付</dt><dd id="detail-date"></dd></div><div><dt>カテゴリ</dt><dd id="detail-category"></dd></div><div><dt>金額</dt><dd id="detail-amount"></dd></div><div><dt>メモ</dt><dd id="detail-memo"></dd></div></dl>
+      <div class="detail-actions"><button id="detail-edit" type="button">編集する</button><button id="detail-delete" class="delete" type="button">削除する</button></div>
+    </div>
+  </section>
+
+  <section id="backup-help" class="detail-view" hidden role="dialog" aria-modal="true" aria-labelledby="backup-help-title">
+    <div class="detail-card help-card">
+      <header><div><p>データ保存について</p><h2 id="backup-help-title">定期的な保存がおすすめです</h2></div><button id="close-backup-help" type="button">閉じる</button></header>
+      <p>このツールのデータは、お使いの端末内に保存されています。PCとスマホのデータは自動同期されません。<br>ブラウザのデータ削除や機種変更をすると消える場合があります。<br>定期的に「データを保存」しておくと、いつでも復元できます。</p>
+    </div>
+  </section>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"><span id="toast-message"></span><button id="toast-undo" type="button" hidden>取り消す</button></div>
+  <script src="script.js"></script>
+</body>
+</html>
